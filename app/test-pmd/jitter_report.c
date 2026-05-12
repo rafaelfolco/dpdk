@@ -158,6 +158,15 @@ dump_record_text(FILE *f, const struct jitter_record *r, uint32_t idx,
 			(double)r->ref_cycles_delta);
 	else
 		fprintf(f, "    freq ratio:      N/A\n");
+	if (r->llc_references_delta > 0 || r->llc_misses_delta > 0) {
+		double llc_miss_rate = (r->llc_references_delta > 0) ?
+			(double)r->llc_misses_delta / r->llc_references_delta * 100.0 : 0.0;
+		fprintf(f, "    llc_references:  %" PRIu64 "\n", r->llc_references_delta);
+		fprintf(f, "    llc_misses:      %" PRIu64 "\n", r->llc_misses_delta);
+		fprintf(f, "    llc miss rate:   %.2f%%\n", llc_miss_rate);
+	}
+	if (r->mem_loads_delta > 0)
+		fprintf(f, "    mem_loads (L3 miss): %" PRIu64 "\n", r->mem_loads_delta);
 	fprintf(f, "    rx_ring_before:  %u  rx_ring_after: %u  nb_rx: %u\n",
 		r->rx_ring_depth_before, r->rx_ring_depth_after, r->nb_rx);
 	fprintf(f, "  Cold-path:\n");

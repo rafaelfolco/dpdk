@@ -100,6 +100,69 @@ jitter_pmc_setup(struct jitter_lcore_ctx *ctx, int cpu)
 		}
 	}
 
+	/* L3 (LLC) cache references */
+	attr.config = PERF_COUNT_HW_CACHE_REFERENCES;
+	int fd_llc_ref = perf_event_open_wrapper(&attr, 0, cpu, -1, 0);
+	if (fd_llc_ref < 0) {
+		TESTPMD_LOG(WARNING, "perf_event_open(LLC_REF) failed: %s "
+			    "(llc_ref disabled)\n", strerror(errno));
+		ctx->pmc_llc_ref_page = NULL;
+		ctx->pmc_llc_ref_fd = 0;
+	} else {
+		p = mmap(NULL, 4096, PROT_READ, MAP_SHARED, fd_llc_ref, 0);
+		if (p == MAP_FAILED) {
+			close(fd_llc_ref);
+			ctx->pmc_llc_ref_page = NULL;
+			ctx->pmc_llc_ref_fd = 0;
+		} else {
+			ctx->pmc_llc_ref_page = p;
+			ctx->pmc_llc_ref_fd = fd_llc_ref;
+		}
+	}
+
+	/* L3 (LLC) cache misses */
+	attr.config = PERF_COUNT_HW_CACHE_MISSES;
+	int fd_llc_miss = perf_event_open_wrapper(&attr, 0, cpu, -1, 0);
+	if (fd_llc_miss < 0) {
+		TESTPMD_LOG(WARNING, "perf_event_open(LLC_MISS) failed: %s "
+			    "(llc_miss disabled)\n", strerror(errno));
+		ctx->pmc_llc_miss_page = NULL;
+		ctx->pmc_llc_miss_fd = 0;
+	} else {
+		p = mmap(NULL, 4096, PROT_READ, MAP_SHARED, fd_llc_miss, 0);
+		if (p == MAP_FAILED) {
+			close(fd_llc_miss);
+			ctx->pmc_llc_miss_page = NULL;
+			ctx->pmc_llc_miss_fd = 0;
+		} else {
+			ctx->pmc_llc_miss_page = p;
+			ctx->pmc_llc_miss_fd = fd_llc_miss;
+		}
+	}
+
+	/* Memory loads that missed L3 - using RAW event
+	 * MEM_LOAD_RETIRED.L3_MISS: event=0xd1 umask=0x20 for Skylake+
+	 * This counts loads that missed L3 and went to DRAM */
+	attr.type = PERF_TYPE_RAW;
+	attr.config = 0x20d1;  /* umask=0x20 event=0xd1 */
+	int fd_mem_loads = perf_event_open_wrapper(&attr, 0, cpu, -1, 0);
+	if (fd_mem_loads < 0) {
+		TESTPMD_LOG(WARNING, "perf_event_open(MEM_LOADS) failed: %s "
+			    "(mem_loads disabled)\n", strerror(errno));
+		ctx->pmc_mem_loads_page = NULL;
+		ctx->pmc_mem_loads_fd = 0;
+	} else {
+		p = mmap(NULL, 4096, PROT_READ, MAP_SHARED, fd_mem_loads, 0);
+		if (p == MAP_FAILED) {
+			close(fd_mem_loads);
+			ctx->pmc_mem_loads_page = NULL;
+			ctx->pmc_mem_loads_fd = 0;
+		} else {
+			ctx->pmc_mem_loads_page = p;
+			ctx->pmc_mem_loads_fd = fd_mem_loads;
+		}
+	}
+
 	ctx->pmc_enabled = 1;
 	return 0;
 }
@@ -130,6 +193,30 @@ jitter_pmc_teardown(struct jitter_lcore_ctx *ctx)
 	if (ctx->pmc_ref_cycles_fd > 0) {
 		close(ctx->pmc_ref_cycles_fd);
 		ctx->pmc_ref_cycles_fd = 0;
+	}
+	if (ctx->pmc_llc_ref_page != NULL) {
+		munmap(ctx->pmc_llc_ref_page, 4096);
+		ctx->pmc_llc_ref_page = NULL;
+	}
+	if (ctx->pmc_llc_ref_fd > 0) {
+		close(ctx->pmc_llc_ref_fd);
+		ctx->pmc_llc_ref_fd = 0;
+	}
+	if (ctx->pmc_llc_miss_page != NULL) {
+		munmap(ctx->pmc_llc_miss_page, 4096);
+		ctx->pmc_llc_miss_page = NULL;
+	}
+	if (ctx->pmc_llc_miss_fd > 0) {
+		close(ctx->pmc_llc_miss_fd);
+		ctx->pmc_llc_miss_fd = 0;
+	}
+	if (ctx->pmc_mem_loads_page != NULL) {
+		munmap(ctx->pmc_mem_loads_page, 4096);
+		ctx->pmc_mem_loads_page = NULL;
+	}
+	if (ctx->pmc_mem_loads_fd > 0) {
+		close(ctx->pmc_mem_loads_fd);
+		ctx->pmc_mem_loads_fd = 0;
 	}
 	ctx->pmc_enabled = 0;
 }

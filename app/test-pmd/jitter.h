@@ -52,6 +52,9 @@ struct jitter_record {
 	uint64_t inst_retired_delta;
 	uint64_t cycles_unhalted_delta;
 	uint64_t ref_cycles_delta;
+	uint64_t llc_references_delta;    /* L3 cache accesses */
+	uint64_t llc_misses_delta;        /* L3 cache misses */
+	uint64_t mem_loads_delta;          /* Memory loads that missed L3 */
 
 	/* Device-side state */
 	uint32_t rx_ring_depth_before;
@@ -116,9 +119,15 @@ struct jitter_lcore_ctx {
 	struct perf_event_mmap_page *pmc_inst_page;
 	struct perf_event_mmap_page *pmc_cycles_page;
 	struct perf_event_mmap_page *pmc_ref_cycles_page;
+	struct perf_event_mmap_page *pmc_llc_ref_page;
+	struct perf_event_mmap_page *pmc_llc_miss_page;
+	struct perf_event_mmap_page *pmc_mem_loads_page;
 	int pmc_inst_fd;
 	int pmc_cycles_fd;
 	int pmc_ref_cycles_fd;
+	int pmc_llc_ref_fd;
+	int pmc_llc_miss_fd;
+	int pmc_mem_loads_fd;
 #endif
 
 	/* Last-known cold-path values */
@@ -284,6 +293,9 @@ struct jitter_iter_state {
 	uint64_t inst_start;
 	uint64_t cycles_start;
 	uint64_t ref_cycles_start;
+	uint64_t llc_ref_start;
+	uint64_t llc_miss_start;
+	uint64_t mem_loads_start;
 	uint32_t rx_ring_depth_before;
 	uint16_t port_id;
 	uint16_t queue_id;
@@ -344,15 +356,24 @@ jitter_iter_begin(struct jitter_lcore_ctx *ctx,
 		st->inst_start = jitter_rdpmc_read(ctx->pmc_inst_page);
 		st->cycles_start = jitter_rdpmc_read(ctx->pmc_cycles_page);
 		st->ref_cycles_start = jitter_rdpmc_read(ctx->pmc_ref_cycles_page);
+		st->llc_ref_start = jitter_rdpmc_read(ctx->pmc_llc_ref_page);
+		st->llc_miss_start = jitter_rdpmc_read(ctx->pmc_llc_miss_page);
+		st->mem_loads_start = jitter_rdpmc_read(ctx->pmc_mem_loads_page);
 	} else {
 		st->inst_start = 0;
 		st->cycles_start = 0;
 		st->ref_cycles_start = 0;
+		st->llc_ref_start = 0;
+		st->llc_miss_start = 0;
+		st->mem_loads_start = 0;
 	}
 #else
 	st->inst_start = 0;
 	st->cycles_start = 0;
 	st->ref_cycles_start = 0;
+	st->llc_ref_start = 0;
+	st->llc_miss_start = 0;
+	st->mem_loads_start = 0;
 #endif
 	st->tsc_start = rte_rdtsc();
 }

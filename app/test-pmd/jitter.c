@@ -272,6 +272,18 @@ jitter_record_anomaly(struct jitter_lcore_ctx *ctx,
 				ctx->pmc_ref_cycles_page);
 			r->ref_cycles_delta = ref_end - st->ref_cycles_start;
 		}
+		if (ctx->pmc_llc_ref_page != NULL) {
+			uint64_t llc_ref_end = jitter_rdpmc_read(ctx->pmc_llc_ref_page);
+			r->llc_references_delta = llc_ref_end - st->llc_ref_start;
+		}
+		if (ctx->pmc_llc_miss_page != NULL) {
+			uint64_t llc_miss_end = jitter_rdpmc_read(ctx->pmc_llc_miss_page);
+			r->llc_misses_delta = llc_miss_end - st->llc_miss_start;
+		}
+		if (ctx->pmc_mem_loads_page != NULL) {
+			uint64_t mem_loads_end = jitter_rdpmc_read(ctx->pmc_mem_loads_page);
+			r->mem_loads_delta = mem_loads_end - st->mem_loads_start;
+		}
 	}
 #endif
 
